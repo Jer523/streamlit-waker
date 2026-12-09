@@ -1,7 +1,7 @@
 name: Optimax Streamlit Wakeup
 on:
   schedule:
-    - cron: '0 4,10,16,22 * * *'
+    - cron: '17 */2 * * *'
   workflow_dispatch:
 
 jobs:
