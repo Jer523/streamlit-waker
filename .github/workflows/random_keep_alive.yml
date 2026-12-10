@@ -1,30 +1,51 @@
 name: Optimax Streamlit Wakeup
 on:
   schedule:
-    - cron: '17 */2 * * *'
+    - cron: '17 */2 * * *'   # 只当备份
   workflow_dispatch:
 
 jobs:
   wake-up:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Wake up Streamlit app
         run: |
           pip install selenium -q
           python - <<'EOF'
-          from selenium import webdriver
-          from selenium.webdriver.chrome.options import Options
           import time
+          from selenium import webdriver
+          from selenium.webdriver.common.by import By
+          from selenium.webdriver.support.ui import WebDriverWait
+          from selenium.common.exceptions import WebDriverException
 
-          options = Options()
-          options.add_argument('--headless')
+          options = webdriver.ChromeOptions()
+          options.add_argument('--headless=new')
           options.add_argument('--no-sandbox')
           options.add_argument('--disable-dev-shm-usage')
 
-          print("正在打开页面...")
+          def app_loaded(d):
+              d.switch_to.default_content()
+              for frame in d.find_elements(By.TAG_NAME, "iframe"):
+                  d.switch_to.default_content()
+                  d.switch_to.frame(frame)
+                  if d.find_elements(By.CSS_SELECTOR, '[data-testid="stApp"]'):
+                      return True
+              return False
+
           driver = webdriver.Chrome(options=options)
-          driver.get("https://optimaxscan-20.streamlit.app/")
-          time.sleep(10)
-          driver.quit()
-          print("唤醒完成！")
+          try:
+              driver.get("https://optimaxscan-20.streamlit.app/")
+              time.sleep(15)
+              buttons = driver.find_elements(By.XPATH, "//button[contains(., 'get this app back up')]")
+              if buttons:
+                  print("App 睡着了，点击唤醒")
+                  buttons[0].click()
+              else:
+                  print("没有看到唤醒按钮")
+              WebDriverWait(driver, 300, 5, ignored_exceptions=[WebDriverException]).until(app_loaded)
+              time.sleep(30)
+              print("App 已加载")
+          finally:
+              driver.quit()
           EOF
